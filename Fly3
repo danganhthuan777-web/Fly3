@@ -1,0 +1,137 @@
+--====================================================
+-- FLY MOBILE - PHIÊN BẢN CẬP NHẬT TỐI ƯU
+--====================================================
+
+local player = game.Players.LocalPlayer
+local gui = Instance.new("ScreenGui", player.PlayerGui)
+gui.ResetOnSpawn = false
+gui.Name = "GeminiFlyGui"
+
+-- HÀM TẠO UI NHANH
+local function createRoundedBtn(name, parent, pos, size, text)
+    local btn = Instance.new("TextButton", parent)
+    btn.Name = name
+    btn.Size = size
+    btn.Position = pos
+    btn.BackgroundColor3 = Color3.fromRGB(50, 50, 50)
+    btn.Text = text
+    btn.TextColor3 = Color3.new(1,1,1)
+    btn.Font = Enum.Font.GothamBold
+    btn.TextSize = 14
+    local corner = Instance.new("UICorner", btn)
+    corner.CornerRadius = UDim.new(0, 8)
+    return btn
+end
+
+-- MENU TOGGLE
+local toggle = createRoundedBtn("Toggle", gui, UDim2.new(0, 20, 0.5, -30), UDim2.new(0, 70, 0, 40), "MENU")
+toggle.BackgroundColor3 = Color3.fromRGB(0, 170, 255)
+
+-- MAIN FRAME
+local frame = Instance.new("Frame", gui)
+frame.Size = UDim2.new(0, 220, 0, 160)
+frame.Position = UDim2.new(0.5, -110, 0.5, -80)
+frame.BackgroundColor3 = Color3.fromRGB(30, 30, 30)
+frame.Visible = false
+frame.Active = true
+frame.Draggable = true
+Instance.new("UICorner", frame).CornerRadius = UDim.new(0, 10)
+
+local title = Instance.new("TextLabel", frame)
+title.Size = UDim2.new(1, 0, 0, 30)
+title.Text = "FLY MOBILE V2"
+title.TextColor3 = Color3.new(1,1,1)
+title.BackgroundTransparency = 1
+title.Font = Enum.Font.GothamBold
+
+toggle.MouseButton1Click:Connect(function()
+    frame.Visible = not frame.Visible
+end)
+
+-- FLY BUTTON
+local flyBtn = createRoundedBtn("FlyBtn", frame, UDim2.new(0.1, 0, 0.3, 0), UDim2.new(0.8, 0, 0.25, 0), "BẬT BAY")
+flyBtn.BackgroundColor3 = Color3.fromRGB(200, 50, 50)
+
+-- SPEED BOX
+local speedBox = Instance.new("TextBox", frame)
+speedBox.Size = UDim2.new(0.8, 0, 0.25, 0)
+speedBox.Position = UDim2.new(0.1, 0, 0.65, 0)
+speedBox.BackgroundColor3 = Color3.fromRGB(45, 45, 45)
+speedBox.Text = "Tốc độ: 60"
+speedBox.TextColor3 = Color3.new(1,1,1)
+speedBox.Font = Enum.Font.Gotham
+Instance.new("UICorner", speedBox)
+
+--==============================
+-- LOGIC BAY (ĐÃ TỐI ƯU)
+--==============================
+local flying = false
+local speed = 60
+local bv, bg
+
+local function startFly()
+    local char = player.Character or player.CharacterAdded:Wait()
+    local hum = char:WaitForChild("Humanoid")
+    local hrp = char:WaitForChild("HumanoidRootPart")
+
+    -- Xóa Body cũ nếu có
+    if hrp:FindFirstChild("FlyVelocity") then hrp.FlyVelocity:Destroy() end
+    if hrp:FindFirstChild("FlyGyro") then hrp.FlyGyro:Destroy() end
+
+    bv = Instance.new("BodyVelocity")
+    bv.Name = "FlyVelocity"
+    bv.Parent = hrp
+    bv.MaxForce = Vector3.new(math.huge, math.huge, math.huge)
+
+    bg = Instance.new("BodyGyro")
+    bg.Name = "FlyGyro"
+    bg.Parent = hrp
+    bg.MaxTorque = Vector3.new(math.huge, math.huge, math.huge)
+
+    task.spawn(function()
+        while flying and char:IsDescendantOf(workspace) do
+            local cam = workspace.CurrentCamera
+            local moveDir = hum.MoveDirection
+            
+            -- Tính toán hướng bay lên/xuống dựa trên độ dốc camera
+            local lookVect = cam.CFrame.LookVector
+            local vertical = 0
+            
+            if moveDir.Magnitude > 0 then
+                -- Nếu đang di chuyển, bay theo hướng camera nhìn
+                vertical = lookVect.Y * speed
+                bv.Velocity = (moveDir * speed) + Vector3.new(0, vertical, 0)
+            else
+                -- Đứng yên trên không
+                bv.Velocity = Vector3.new(0, 0.1, 0)
+            end
+            
+            bg.CFrame = cam.CFrame
+            task.wait()
+        end
+        if bv then bv:Destroy() end
+        if bg then bg:Destroy() end
+    end)
+end
+
+flyBtn.MouseButton1Click:Connect(function()
+    flying = not flying
+    if flying then
+        flyBtn.Text = "ĐANG BAY"
+        flyBtn.BackgroundColor3 = Color3.fromRGB(50, 200, 50)
+        startFly()
+    else
+        flyBtn.Text = "BẬT BAY"
+        flyBtn.BackgroundColor3 = Color3.fromRGB(200, 50, 50)
+    end
+end)
+
+speedBox.FocusLost:Connect(function()
+    local num = tonumber(speedBox.Text:match("%d+"))
+    if num then
+        speed = num
+        speedBox.Text = "Tốc độ: " .. num
+    else
+        speedBox.Text = "Tốc độ: " .. speed
+    end
+end)
